@@ -1,6 +1,6 @@
 import unittest
 
-from nltk.metrics import masi_distance
+from nltk.metrics import interval_distance, masi_distance
 from nltk.metrics.agreement import AnnotationTask
 
 
@@ -260,3 +260,45 @@ class TestMissingValues(unittest.TestCase):
     def test_unhashable_placeholder_rejected_at_construction(self):
         with self.assertRaises(TypeError):
             AnnotationTask(data=[], missing_values=[[1, 2]])
+
+
+class TestWeightedKappa(unittest.TestCase):
+    """
+    Unit tests for the weighted kappa coefficient.
+    """
+
+    def test_max_distance_does_not_change_the_coefficient(self):
+        """
+        max_distance only rescales the distance function, so it must cancel
+        out of the observed and expected disagreements.
+
+        With the interval distance and the labels 0, 1, 2, the observed
+        disagreement is 2 / 4 and the expected one is 22 / 16, so the
+        coefficient is 1 - (2 / 4) / (22 / 16) = 7 / 11.
+        """
+        data = [
+            ("coder1", "1", 0),
+            ("coder2", "1", 0),
+            ("coder1", "2", 1),
+            ("coder2", "2", 2),
+            ("coder1", "3", 2),
+            ("coder2", "3", 2),
+            ("coder1", "4", 2),
+            ("coder2", "4", 1),
+        ]
+        annotation_task = AnnotationTask(data, distance=interval_distance)
+
+        self.assertAlmostEqual(annotation_task.weighted_kappa(), 7 / 11)
+        self.assertAlmostEqual(
+            annotation_task.weighted_kappa_pairwise("coder1", "coder2"), 7 / 11
+        )
+        for max_distance in (2, 9):
+            self.assertAlmostEqual(
+                annotation_task.weighted_kappa(max_distance=max_distance), 7 / 11
+            )
+            self.assertAlmostEqual(
+                annotation_task.weighted_kappa_pairwise(
+                    "coder1", "coder2", max_distance=max_distance
+                ),
+                7 / 11,
+            )
