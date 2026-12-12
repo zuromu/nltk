@@ -65,6 +65,15 @@ class SnowballTest(unittest.TestCase):
         assert stemmer.stem("constitucion") == "constitu"
         assert stemmer.stem("resolucion") == "resolu"
 
+    def test_italian(self):
+        stemmer = SnowballStemmer("italian")
+
+        # 'enza'/'enze' in R2 must become 'ente', as in the Snowball
+        # reference implementation, not 'te'.
+        assert stemmer.stem("accoglienza") == "accoglient"
+        assert stemmer.stem("aderenze") == "aderent"
+        assert stemmer.stem("adiacenze") == "adiacent"
+
     def test_short_strings_bug(self):
         stemmer = SnowballStemmer("english")
         assert stemmer.stem("y's") == "y"
