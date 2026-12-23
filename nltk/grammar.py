@@ -817,7 +817,8 @@ class CFG:
                 left_side = rule.lhs()
                 for k in range(0, len(rule.rhs()) - 2):
                     tsym = rule.rhs()[k]
-                    new_sym = Nonterminal(left_side.symbol() + padding + tsym.symbol())
+                    tsym_symbol = tsym.symbol() if is_nonterminal(tsym) else tsym
+                    new_sym = Nonterminal(left_side.symbol() + padding + tsym_symbol)
                     new_production = Production(left_side, (tsym, new_sym))
                     left_side = new_sym
                     result.append(new_production)
@@ -865,6 +866,10 @@ class CFG:
         """
         result = []
         dummy_nonterms = {}
+        used_symbols = set()
+        for rule in grammar.productions():
+            used_symbols.add(rule.lhs())
+            used_symbols.update(item for item in rule.rhs() if is_nonterminal(item))
         for rule in grammar.productions():
             if not rule.is_lexical() or len(rule.rhs()) <= 1:
                 result.append(rule)
@@ -879,10 +884,14 @@ class CFG:
                         sanitized_term = "".join(
                             _STANDARD_NONTERM_RE.findall(item.upper())
                         )
-                        dummy_nonterm_symbol = (
-                            f"{sanitized_term}{padding}{sanitized_term}"
-                        )
-                        dummy_nonterms[item] = Nonterminal(dummy_nonterm_symbol)
+                        symbol = f"{sanitized_term}{padding}{sanitized_term}"
+                        dummy_nonterm_symbol = Nonterminal(symbol)
+                        suffix = 1
+                        while dummy_nonterm_symbol in used_symbols:
+                            dummy_nonterm_symbol = Nonterminal(f"{symbol}{suffix}")
+                            suffix += 1
+                        used_symbols.add(dummy_nonterm_symbol)
+                        dummy_nonterms[item] = dummy_nonterm_symbol
 
                     new_rhs.append(dummy_nonterms[item])
                     result.append(Production(dummy_nonterms[item], rhs=[item]))
