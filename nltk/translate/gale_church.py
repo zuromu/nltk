@@ -66,10 +66,17 @@ except ImportError:
         return 1 - 0.5 * erfcc(x / math.sqrt(2))
 
     def norm_logsf(x):
+        """Return log(1 - cdf(x)) for the standard normal distribution."""
+        # Compute the upper-tail probability directly as 0.5*erfc(x/sqrt(2))
+        # to avoid the catastrophic cancellation in 1 - norm_cdf(x) when the
+        # tail is very small (which would round to 0 and return -inf).
         try:
-            return math.log(1 - norm_cdf(x))
-        except ValueError:
+            p = 0.5 * erfcc(x / math.sqrt(2))
+        except OverflowError:
+            p = 0.0
+        if p == 0.0:
             return float("-inf")
+        return math.log(p)
 
 
 LOG2 = math.log(2)
@@ -154,7 +161,13 @@ def align_log_prob(i, j, source_sents, target_sents, alignment, params):
     except ZeroDivisionError:
         return float("-inf")
 
-    return -(LOG2 + norm_logsf(abs(delta)) + math.log(params.PRIORS[alignment]))
+    logsf = norm_logsf(abs(delta))
+    if math.isinf(logsf):
+        # Match probability underflowed to 0.  Return a large finite penalty
+        # instead of +inf so the DP does not treat an impossible cell as free
+        # (see the C reference: BIG_DISTANCE).
+        return 1e6
+    return -(LOG2 + logsf + math.log(params.PRIORS[alignment]))
 
 
 def align_blocks(source_sents_lens, target_sents_lens, params=LanguageIndependent):
